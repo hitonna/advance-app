@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課題記録</title>
+    <!-- Tailwind CSS と daisyUI の読み込み -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@1.24.0/dist/full.css" rel="stylesheet">
+</head>
+<body class="bg-base-200 min-h-screen p-4 sm:p-8">
+    <div class="max-w-xl mx-auto space-y-6">
+        
+        <!-- ヘッダー -->
+        <header class="text-center">
+            <h1 class="text-3xl font-bold text-primary">課題記録</h1>
+            <p class="text-sm text-gray-500 mt-1">学校の課題をメモして、忘れないようにするアプリ</p>
+        </header>
+
+        <!-- 課題を追加するフォーム -->
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <h2 class="card-title text-xl">新しい課題を追加</h2>
+                <form id="task-form" class="space-y-4">
+                    <div class="form-control">
+                        <label class="label"><span class="label-text">授業の名前</span></label>
+                        <input type="text" id="task-subject" placeholder="例：プログラミング基礎" class="input input-bordered" required />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="form-control">
+                            <label class="label"><span class="label-text">提出日</span></label>
+                            <input type="date" id="task-date" class="input input-bordered" required />
+                        </div>
+                        <div class="form-control">
+                            <label class="label"><span class="label-text">提出期限</span></label>
+                            <input type="date" id="task-deadline" class="input input-bordered" required />
+                        </div>
+                    </div>
+                    <div class="form-control">
+                        <label class="label"><span class="label-text">課題の内容と注意点</span></label>
+                        <textarea id="task-content" placeholder="例：レポートをA4で2ページ。表紙をつけること。" class="textarea textarea-bordered h-24" required></textarea>
+                    </div>
+                    <div class="form-control mt-6">
+                        <button type="submit" class="btn btn-primary">追加する</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 課題の一覧 -->
+        <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+                <h2 class="card-title text-xl">課題の一覧（新しい順）</h2>
+                <div id="task-list" class="space-y-4 mt-2">
+                    <!-- JavaScriptでここに課題カードが追加されます -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript の処理 -->
+    <script>
+        // 保存に使う名前（キー）
+        const STORAGE_KEY = '課題記録';
+
+        // ページが読み込まれたとき
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTasks();
+
+            // フォームが送信されたとき
+            const form = document.getElementById('task-form');
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                addTask();
+            });
+        });
+
+        // 課題を読み込んで画面に表示する関数
+        function loadTasks() {
+            const taskList = document.getElementById('task-list');
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            
+            // データがなければ空っぽにする
+            const tasks = savedData ? JSON.parse(savedData) : [];
+
+            // 一覧の中身をいったんからにする
+            taskList.innerHTML = '';
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = '<p class="text-gray-500 text-center py-4">まだ登録された課題はありません。</p>';
+                return;
+            }
+
+            // 新しいものが上に来るように逆順で表示する
+            tasks.slice().reverse().forEach((task) => {
+                const card = document.createElement('div');
+                card.className = 'p-4 bg-base-200 rounded-box border border-base-300 space-y-2';
+                
+                card.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <span class="badge badge-primary font-bold">${escapeHTML(task.subject)}</span>
+                        <span class="text-xs text-gray-500">提出日: ${escapeHTML(task.date)}</span>
+                    </div>
+                    <p class="text-sm text-gray-700 whitespace-pre-wrap">${escapeHTML(task.content)}</p>
+                    <div class="text-xs text-right text-red-500 font-semibold">提出期限: ${escapeHTML(task.deadline)}</div>
+                `;
+                taskList.appendChild(card);
+            });
+        }
+
+        // 課題を追加して保存する関数
+        function addTask() {
+            const subjectInput = document.getElementById('task-subject');
+            const dateInput = document.getElementById('task-date');
+            const deadlineInput = document.getElementById('task-deadline');
+            const contentInput = document.getElementById('task-content');
+
+            const newTask = {
+                subject: subjectInput.value,
+                date: dateInput.value,
+                deadline: deadlineInput.value,
+                content: contentInput.value,
+                createdAt: new Date().toISOString() // 追加した時刻（並び替えや識別用）
+            };
+
+            // 今保存されているデータを取得
+            const savedData = localStorage.getItem(STORAGE_KEY);
+            const tasks = savedData ? JSON.parse(savedData) : [];
+
+            // 新しい課題を追加
+            tasks.push(newTask);
+
+            // LocalStorage に保存（文字列にしてから保存）
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+
+            // フォームをリセット
+            subjectInput.value = '';
+            dateInput.value = '';
+            deadlineInput.value = '';
+            contentInput.value = '';
+
+            // 一覧を再読み込み
+            loadTasks();
+        }
+
+        // HTMLの安全対策（特殊文字を変換する簡単な関数）
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+    </script>
+</body>
+</html>
